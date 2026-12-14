@@ -4,6 +4,8 @@ import prisma from "./config/db.js";
 import { clerkMiddleware } from '@clerk/express'
 import { serve } from "inngest/express";
 import { inngest, functions } from "./inngest/index.js"
+import workspaceRoutes from "./routes/workspaceRoutes.js";
+import { protect } from "./middlewares/authMiddleware.js";
 
 const app = express();
 app.use(cors())
@@ -92,6 +94,11 @@ app.get("/", (_, res) => {
 
 // ===================== !Prisma Test =================================
 
+
+// ==================== Routes =================================
+app.use("/api/workspaces", protect, workspaceRoutes);
+
+// ==================== !Routes =================================
 
 const PORT = process.env.PORT || 3000;
 
