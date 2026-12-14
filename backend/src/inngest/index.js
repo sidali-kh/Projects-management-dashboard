@@ -1,3 +1,4 @@
+
 import { Inngest } from "inngest";
 import prisma from "../config/db.js";
 
@@ -7,7 +8,9 @@ export const inngest = new Inngest({
   signingKey: process.env.INNGEST_SIGNING_KEY,
 });
 
-// Create user
+// ===============================
+// CREATE USER
+// ===============================
 const syncUserCreation = inngest.createFunction(
   {
     id: "sync-user-from-clerk",
@@ -18,21 +21,19 @@ const syncUserCreation = inngest.createFunction(
 
     console.log("Clerk user created event:", data);
 
-    // Extract user information
     const email =
       data.email_addresses?.find(
-        (email) => email.id === data.primary_email_address_id,
+        (email) => email.id === data.primary_email_address_id
       )?.email_address || data.email_addresses?.[0]?.email_address;
 
     if (!data.id || !email) {
       throw new Error(
-        `Missing required Clerk user information: id=${data.id}, email=${email}`,
+        `Missing required Clerk user information: id=${data.id}, email=${email}`
       );
     }
 
     const name = `${data.first_name || ""} ${data.last_name || ""}`.trim();
 
-    // Create or update user
     await prisma.user.upsert({
       where: {
         id: data.id,
@@ -51,10 +52,12 @@ const syncUserCreation = inngest.createFunction(
     });
 
     console.log("User successfully synced:", data.id);
-  },
+  }
 );
 
-// Delete user
+// ===============================
+// DELETE USER
+// ===============================
 const syncUserDeletion = inngest.createFunction(
   {
     id: "deleted-user-with-clerk",
@@ -74,10 +77,12 @@ const syncUserDeletion = inngest.createFunction(
     });
 
     console.log("User successfully deleted:", data.id);
-  },
+  }
 );
 
-// Update user
+// ===============================
+// UPDATE USER
+// ===============================
 const syncUserUpdate = inngest.createFunction(
   {
     id: "updated-user-from-clerk",
@@ -88,12 +93,12 @@ const syncUserUpdate = inngest.createFunction(
 
     const email =
       data.email_addresses?.find(
-        (email) => email.id === data.primary_email_address_id,
+        (email) => email.id === data.primary_email_address_id
       )?.email_address || data.email_addresses?.[0]?.email_address;
 
     if (!data.id || !email) {
       throw new Error(
-        `Missing required Clerk user information: id=${data.id}, email=${email}`,
+        `Missing required Clerk user information: id=${data.id}, email=${email}`
       );
     }
 
@@ -117,15 +122,20 @@ const syncUserUpdate = inngest.createFunction(
     });
 
     console.log("User successfully updated:", data.id);
-  },
+  }
 );
 
-// Inngest Function to save workspace data to a database
+// ===============================
+// CREATE WORKSPACE
+// ===============================
 const syncWorkspaceCreation = inngest.createFunction(
-  { id: "sync-workspace-from-clerk" },
-  { event: "clerk/organization.created" },
+  {
+    id: "sync-workspace-from-clerk",
+    triggers: [{ event: "clerk/organization.created" }],
+  },
   async ({ event }) => {
     const { data } = event;
+
     await prisma.workspace.create({
       data: {
         id: data.id,
@@ -144,15 +154,22 @@ const syncWorkspaceCreation = inngest.createFunction(
         role: "ADMIN",
       },
     });
-  },
+
+    console.log("Workspace successfully created:", data.id);
+  }
 );
 
-// Inngest Function to update workspace data in database
+// ===============================
+// UPDATE WORKSPACE
+// ===============================
 const syncWorkspaceUpdation = inngest.createFunction(
-  { id: "update-workspace-from-clerk" },
-  { event: "clerk/organization.updated" },
+  {
+    id: "update-workspace-from-clerk",
+    triggers: [{ event: "clerk/organization.updated" }],
+  },
   async ({ event }) => {
     const { data } = event;
+
     await prisma.workspace.update({
       where: {
         id: data.id,
@@ -163,29 +180,43 @@ const syncWorkspaceUpdation = inngest.createFunction(
         image_url: data.image_url,
       },
     });
-  },
+
+    console.log("Workspace successfully updated:", data.id);
+  }
 );
 
-// Inngest Function to delete workspace from database
+// ===============================
+// DELETE WORKSPACE
+// ===============================
 const syncWorkspaceDeletion = inngest.createFunction(
-  { id: "delete-workspace-with-clerk" },
-  { event: "clerk/organization.deleted" },
+  {
+    id: "delete-workspace-with-clerk",
+    triggers: [{ event: "clerk/organization.deleted" }],
+  },
   async ({ event }) => {
     const { data } = event;
+
     await prisma.workspace.delete({
       where: {
         id: data.id,
       },
     });
-  },
+
+    console.log("Workspace successfully deleted:", data.id);
+  }
 );
 
-// Inngest Function to save workspace member data to a database
+// ===============================
+// CREATE WORKSPACE MEMBER
+// ===============================
 const syncworkspaceMemberCreation = inngest.createFunction(
-  { id: "sync-workspace-member-from-clerk" },
-  { event: "clerk/organizationInvitation.accepted" },
+  {
+    id: "sync-workspace-member-from-clerk",
+    triggers: [{ event: "clerk/organizationInvitation.accepted" }],
+  },
   async ({ event }) => {
     const { data } = event;
+
     await prisma.workspaceMember.create({
       data: {
         userId: data.user_id,
@@ -193,9 +224,14 @@ const syncworkspaceMemberCreation = inngest.createFunction(
         role: String(data.role_name).toUpperCase(),
       },
     });
-  },
+
+    console.log("Workspace member successfully created:", data.user_id);
+  }
 );
 
+// ===============================
+// EXPORT ALL INNGEST FUNCTIONS
+// ===============================
 export const functions = [
   syncUserCreation,
   syncUserDeletion,
