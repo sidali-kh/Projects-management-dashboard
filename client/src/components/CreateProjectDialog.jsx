@@ -22,7 +22,6 @@ const CreateProjectDialog = ({ isDialogOpen, setIsDialogOpen }) => {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
-        
     };
 
     const removeTeamMember = (email) => {
