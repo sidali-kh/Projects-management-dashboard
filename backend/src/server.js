@@ -44,9 +44,9 @@ app.post("/users", async (req, res) => {
     }
 
     const user = await prisma.user.upsert({
-      where: { clerkId },
+      where: { id: clerkId },
       update: { name, email },
-      create: { name, email, clerkId },
+      create: { id: clerkId, name, email },
     });
 
     return res.status(201).json(user);

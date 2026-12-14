@@ -1,6 +1,7 @@
 
 import { Inngest } from "inngest";
 import prisma from "../config/db.js";
+import { getOrCreateUser } from "../utils/syncUser.js";
 
 export const inngest = new Inngest({
   id: "project-management",
@@ -41,13 +42,13 @@ const syncUserCreation = inngest.createFunction(
       update: {
         name,
         email,
-        image: data.image_url || null,
+        image: data.image_url || "",
       },
       create: {
         id: data.id,
         name,
         email,
-        image: data.image_url || null,
+        image: data.image_url || "",
       },
     });
 
@@ -111,13 +112,13 @@ const syncUserUpdate = inngest.createFunction(
       update: {
         name,
         email,
-        image: data.image_url || null,
+        image: data.image_url || "",
       },
       create: {
         id: data.id,
         name,
         email,
-        image: data.image_url || null,
+        image: data.image_url || "",
       },
     });
 
@@ -136,19 +137,35 @@ const syncWorkspaceCreation = inngest.createFunction(
   async ({ event }) => {
     const { data } = event;
 
-    await prisma.workspace.create({
-      data: {
+    // The owner must exist in our database before the workspace can point to it
+    await getOrCreateUser(data.created_by);
+
+    await prisma.workspace.upsert({
+      where: { id: data.id },
+      update: {
+        name: data.name,
+        slug: data.slug,
+        image_url: data.image_url || "",
+      },
+      create: {
         id: data.id,
         name: data.name,
         slug: data.slug,
         ownerId: data.created_by,
-        image_url: data.image_url,
+        image_url: data.image_url || "",
       },
     });
 
     // Add creator as ADMIN member
-    await prisma.workspaceMember.create({
-      data: {
+    await prisma.workspaceMember.upsert({
+      where: {
+        userId_workspaceId: {
+          userId: data.created_by,
+          workspaceId: data.id,
+        },
+      },
+      update: { role: "ADMIN" },
+      create: {
         userId: data.created_by,
         workspaceId: data.id,
         role: "ADMIN",
@@ -170,14 +187,21 @@ const syncWorkspaceUpdation = inngest.createFunction(
   async ({ event }) => {
     const { data } = event;
 
-    await prisma.workspace.update({
+    await prisma.workspace.upsert({
       where: {
         id: data.id,
       },
-      data: {
+      update: {
         name: data.name,
         slug: data.slug,
-        image_url: data.image_url,
+        image_url: data.image_url || "",
+      },
+      create: {
+        id: data.id,
+        name: data.name,
+        slug: data.slug,
+        ownerId: data.created_by,
+        image_url: data.image_url || "",
       },
     });
 
@@ -217,11 +241,24 @@ const syncworkspaceMemberCreation = inngest.createFunction(
   async ({ event }) => {
     const { data } = event;
 
-    await prisma.workspaceMember.create({
-      data: {
+    await getOrCreateUser(data.user_id);
+
+    await prisma.workspaceMember.upsert({
+      where: {
+        userId_workspaceId: {
+          userId: data.user_id,
+          workspaceId: data.organization_id,
+        },
+      },
+      update: {},
+      create: {
         userId: data.user_id,
         workspaceId: data.organization_id,
-        role: String(data.role_name).toUpperCase(),
+        role: String(data.role_name || "")
+          .toUpperCase()
+          .includes("ADMIN")
+          ? "ADMIN"
+          : "MEMBER",
       },
     });
 

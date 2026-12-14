@@ -1,14 +1,15 @@
+import { getAuth } from "@clerk/express";
 import prisma from "../config/db.js";
+import { getOrCreateUser } from "../utils/syncUser.js";
 
 // Get all workspaces for the authenticated user
 export const getUserWorkspaces = async (req, res) => {
   try {
-    const { userId: clerkId } = req.auth;
+    const { userId: clerkId } = getAuth(req);
 
     // Find the current user in our database
-    const currentUser = await prisma.user.findUnique({
-      where: { clerkId },
-    });
+    // The Clerk user id is stored as the User id
+    const currentUser = await getOrCreateUser(clerkId);
 
     if (!currentUser) {
       return res.status(404).json({
@@ -66,7 +67,7 @@ export const getUserWorkspaces = async (req, res) => {
 // Add member to workspace
 export const addMember = async (req, res) => {
   try {
-    const { userId: clerkId } = req.auth;
+    const { userId: clerkId } = getAuth(req);
     const { email, role, workspaceId, message } = req.body;
 
     // Validate required fields
@@ -84,9 +85,7 @@ export const addMember = async (req, res) => {
     }
 
     // Find current authenticated user
-    const currentUser = await prisma.user.findUnique({
-      where: { clerkId },
-    });
+    const currentUser = await getOrCreateUser(clerkId);
 
     if (!currentUser) {
       return res.status(404).json({
